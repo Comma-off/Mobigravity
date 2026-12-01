@@ -148,12 +148,14 @@ def decode(apk_path: Path, out_dir: Path, opts: DecodeOptions) -> None:
 
 def build(project_dir: Path, out_apk: Path, opts: DecodeOptions) -> None:
     apktool = tools.ensure_apktool(opts.allow_download)
-    cmd = apktool + ["build", "--force-all", "--output", str(out_apk)]
     if opts.resources:
         # Resource rebuilds need aapt2; wire the SDK one in when a patch first needs res/.
         raise PatchError("resource-level code patches are not implemented yet; only smali "
                          "patches (resources=False) are supported")
-    cmd += ["--no-res", str(project_dir)]
+    # Flags that work across apktool 2.4–3.0: short -f (force rebuild) and -o (output). The
+    # 2.x spelling --force-all was removed in 3.0. A --no-res-decoded project copies its
+    # resources on build without aapt2, so no resource flag is needed here.
+    cmd = apktool + ["build", "-f", "-o", str(out_apk), str(project_dir)]
     _run(cmd, "apktool build")
 
 
