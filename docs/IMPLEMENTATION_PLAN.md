@@ -26,9 +26,11 @@ runs `inspect`/`diagnose`, installs the M0 output on a phone and tablet, and rec
 start, how far does setup go, which sign-in path it uses. Pin the signer digest. Answer
 the open questions in RESEARCH.md. *Everything after this depends on the answers.*
 
-**M2 — code/resource toolchain.**
+**M2 — code/resource toolchain.** *Harness done (tools.py, smali.py, codepatch.py);
+decode→rebuild→sign round-trip validated in CI against a public APK (see CODE_PATCHING.md).
+No behaviour-changing code patch written yet.*
 * Toolchain backend: apktool + aapt2 fetched from official releases with pinned hashes;
-  smali-level patch API.
+  smali-level patch API. **done**
 * `mobigravity-runtime`: small Android library (Kotlin) built in CI, merged as an extra
   dex + `mobigravity_*` resources.
 * Patches: icon (`branding/android/res`), splash theme, MobiGravity Options entry in the
@@ -40,9 +42,10 @@ the open questions in RESEARCH.md. *Everything after this depends on the answers
 responsive CSS on compact widths only; tablet/desktop keep the original layout. Native
 Compose screens (setup) get window-size-class changes.
 
-**M4 — terminal.** Patch the identified seam: SSH liveness instead of the privileged
-`vm_status` query, TCP port forwarding instead of vsock if needed (COMPATIBILITY.md).
-Termux / other backends only as fallback.
+**M4 — terminal.** Patch the identified seam (anchored on the `vm_status` string constant):
+the user starts Google's Terminal app; MobiGravity uses its own SSH reachability check
+instead of the `MANAGE_TERMINAL`-guarded status query. Ships as a PR, device-tested, never a
+push to main. See CODE_PATCHING.md. No permission is worked around.
 
 **Later (spec §9):** desktop-mode polish, keyboard shortcuts, SAF file picker, Sharesheet,
 background-task notifications, project import/export, richer diagnostics, an on-device

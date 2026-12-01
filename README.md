@@ -77,6 +77,7 @@ Keep your signing key (printed path) backed up: updates must use the same key.
 * [Architecture](docs/ARCHITECTURE.md) · [Patches](docs/PATCHES.md)
 * [Compatibility and terminal options](docs/COMPATIBILITY.md)
 * [Supported versions](docs/SUPPORTED_VERSIONS.md) · [Plan and status](docs/IMPLEMENTATION_PLAN.md)
+* [Code-level patching & the terminal seam](docs/CODE_PATCHING.md)
 * [Branding](docs/BRANDING.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ## Development

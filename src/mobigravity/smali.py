@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
+"""Pure helpers for locating code in an apktool-decoded smali tree.
+
+These do text-level work on ``.smali`` files and have no external dependencies, so they are
+unit-tested directly. The actual decode/rebuild is orchestrated in :mod:`mobigravity.codepatch`.
+
+Because the app is R8-obfuscated, patches never anchor on class or method names (those change
+every build). They anchor on **string constants**, which R8 keeps verbatim, and locate the
+enclosing method from there. A patch that cannot find its anchor must fail loudly rather than
+edit the wrong place.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+_METHOD_START = re.compile(r"^\s*\.method\b")
+_METHOD_END = re.compile(r"^\s*\.end method\b")
+
+
+@dataclass
+class MethodSpan:
+    file: Path
+    start: int          # line index of .method
+    end: int            # line index of .end method (inclusive)
+    signature: str      # the .method line, trimmed
+
+
+def smali_dirs(project_dir: Path) -> list[Path]:
+    """Return the smali_classes* directories apktool produced, in load order."""
+    out = [project_dir / "smali"]
+    i = 2
+    while (project_dir / f"smali_classes{i}").is_dir():
+        out.append(project_dir / f"smali_classes{i}")
+        i += 1
+    return [d for d in out if d.is_dir()]
+
+
+def files_containing(project_dir: Path, needle: str) -> list[Path]:
+    """Every .smali file whose text contains `needle` (a raw substring)."""
+    hits = []
+    for d in smali_dirs(project_dir):
+        for p in d.rglob("*.smali"):
+            try:
+                if needle in p.read_text(encoding="utf-8", errors="surrogatepass"):
+                    hits.append(p)
+            except OSError:
+                continue
+    return sorted(hits)
+
+
+def iter_methods(text: str) -> list[MethodSpan]:
+    """Spans of every method in one .smali file's text (file field left unset)."""
+    lines = text.splitlines()
+    spans, start = [], None
+    for i, ln in enumerate(lines):
+        if _METHOD_START.match(ln):
+            start = i
+        elif _METHOD_END.match(ln) and start is not None:
+            spans.append(MethodSpan(Path(), start, i, lines[start].strip()))
+            start = None
+    return spans
+
+
+def method_containing_constant(text: str, const: str) -> MethodSpan | None:
+    """The method whose body references the string literal `const` (exact `const-string` value).
+
+    Matches ``const-string[/jumbo] vN, "<const>"``; returns None if the literal is absent or
+    appears outside any method. Raises if it appears in more than one method (ambiguous anchor).
+    """
+    literal = f'"{const}"'
+    lines = text.splitlines()
+    found: list[MethodSpan] = []
+    for span in iter_methods(text):
+        body = lines[span.start:span.end + 1]
+        if any("const-string" in ln and literal in ln for ln in body):
+            found.append(span)
+    if len(found) > 1:
+        raise ValueError(f"string {const!r} occurs in {len(found)} methods; anchor is ambiguous")
+    return found[0] if found else None
+
+
+def unique_method_for_constant(project_dir: Path, const: str) -> tuple[Path, MethodSpan]:
+    """Find the single method across the whole tree that references `const`.
+
+    Raises ValueError unless exactly one method in one file matches, so a patch can never
+    silently edit the wrong location.
+    """
+    candidates: list[tuple[Path, MethodSpan]] = []
+    for p in files_containing(project_dir, f'"{const}"'):
+        text = p.read_text(encoding="utf-8", errors="surrogatepass")
+        span = method_containing_constant(text, const)
+        if span is not None:
+            candidates.append((p, MethodSpan(p, span.start, span.end, span.signature)))
+    if len(candidates) != 1:
+        raise ValueError(
+            f"expected exactly one method referencing {const!r}, found {len(candidates)}")
+    return candidates[0]

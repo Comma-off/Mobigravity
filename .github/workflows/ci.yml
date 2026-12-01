@@ -34,6 +34,36 @@ jobs:
       - name: Test
         run: pytest -v
 
+  codepatch:
+    # Validates the apktool decode -> rebuild -> sign -> verify round-trip that code-level
+    # patches depend on. Uses a public Apache-2.0 APK, not Antigravity.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e '.[test]'
+      - name: Install apktool (pinned release jar + official wrapper)
+        run: |
+          ver=2.11.1
+          curl -fsSL "https://raw.githubusercontent.com/iBotPeaches/Apktool/v${ver}/scripts/linux/apktool" -o apktool
+          curl -fsSL "https://github.com/iBotPeaches/Apktool/releases/download/v${ver}/apktool_${ver}.jar" -o apktool.jar
+          sudo install -m 0755 apktool /usr/local/bin/apktool
+          sudo install -m 0644 apktool.jar /usr/local/bin/apktool.jar
+          apktool --version
+      - name: Fetch a public APK (Appium Settings, Apache-2.0)
+        run: |
+          mkdir -p /tmp/realapk && cd /tmp/realapk
+          npm pack io.appium.settings@9.2.7 --silent
+          tar xzf io.appium.settings-9.2.7.tgz
+          echo "MOBIGRAVITY_REAL_APK=/tmp/realapk/package/apks/settings_apk-debug.apk" >> "$GITHUB_ENV"
+      - name: Put Android build-tools on PATH
+        run: echo "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)" >> "$GITHUB_PATH"
+      - name: Round-trip test
+        run: pytest -v tests/test_codepatch_roundtrip.py
+
   branding:
     runs-on: ubuntu-latest
     steps:
