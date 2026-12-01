@@ -111,6 +111,20 @@ def run(pkg: InputPackage) -> list[Finding]:
                          f"sharedUserId={info.shared_user_id}. A re-signed app cannot join a shared "
                          "UID owned by another signer.", ST_NOT_REPRODUCIBLE))
 
+    # ---- is there an app here at all? ---------------------------------------
+    activities = [c for c in info.components if c.tag in ("activity", "activity-alias")]
+    if not activities:
+        f.append(Finding(
+            "no-ui", BLOCKER, "packaging", "No activities: this APK has no user interface",
+            f"The manifest declares {len(info.components)} component(s) and no activity, so "
+            "there is nothing to launch. This looks like a placeholder or support package, "
+            "not the Antigravity app itself. Patching it is possible but produces nothing usable.",
+            ST_NONE, [f"manifest: {', '.join(c.tag + ' ' + c.name for c in info.components) or 'no components'}"]))
+    elif not any(c.is_launcher for c in activities):
+        f.append(Finding("no-launcher", WARNING, "packaging", "No launcher activity",
+                         "Nothing appears in the app drawer; the app can only be started by "
+                         "other apps or the system.", ST_INVESTIGATE))
+
     # ---- permissions --------------------------------------------------------
     declared = set(info.declared_permissions)
     for perm in info.uses_permissions:
@@ -122,8 +136,9 @@ def run(pkg: InputPackage) -> list[Finding]:
                 "perm-manage-terminal", BLOCKER, "terminal", f"Requires {perm}",
                 "Press testing of this app on a Pixel (Android Authority, Oct 2026) reported a "
                 "permission denial from TerminalStatusProvider for MANAGE_TERMINAL during "
-                "'Terminal VM' setup, even with Android's Terminal app enabled. This points to a "
-                "permission that Googlebook OS grants to Antigravity and a stock phone does not. "
+                "'Terminal VM' setup, even with Android's Terminal app enabled. Neither the "
+                "permission nor TerminalStatusProvider is in the public AOSP Terminal app "
+                "manifest, so it appears to be a Googlebook OS addition that a stock phone lacks. "
                 "MobiGravity will not try to obtain it; terminal features need an independent "
                 "backend.", ST_PLANNED, [f"manifest uses-permission {perm}"]))
         elif perm in _RESTRICTED:

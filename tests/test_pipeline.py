@@ -242,3 +242,19 @@ def test_hostile_split_name_cannot_escape_output_dir(tmp_path):
     name = pipeline._out_name(a)
     assert "/" not in name and "\\" not in name and Path(name).name == name
     assert name.startswith("split_") and name.endswith(".apk")
+
+
+def test_apk_without_activities_is_flagged(tmp_path):
+    doc = fixtures.base_manifest()
+    app = next(doc.root.iter("application"))
+    app.children = [c for c in app.children if getattr(c, "name", "") not in ("activity",)]
+    p = tmp_path / "stub.apk"
+    p.write_bytes(signing.sign_v2(fixtures.build_apk(doc), fixtures.upstream_key(tmp_path)))
+    f = {x.id: x for x in diagnostics.run(apk.load(p))}
+    assert f["no-ui"].severity == "blocker"
+
+
+def test_placeholder_1_0_is_refused_by_default_policy(tmp_path):
+    versions = pipeline.supported_versions()
+    entry = next(v for v in versions["versions"] if v["version_name"] == "1.0")
+    assert entry["status"] == "broken"

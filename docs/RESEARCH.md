@@ -1,7 +1,7 @@
 # Research notes: Antigravity on Googlebook OS
 
-Status: **desk research only.** No maintainer has yet inspected a genuine Antigravity APK with
-MobiGravity. Everything below is from public sources (linked) or from AOSP; anything not
+Status: **mostly desk research.** One APK published under the Antigravity package name has
+been inspected (below); it turned out to be a placeholder, not the app. Everything below is from public sources (linked) or from AOSP; anything not
 confirmed is marked as such. Update this file when real-APK findings come in.
 
 ## What the app is
@@ -76,6 +76,29 @@ Several unofficial "Antigravity for Android" repositories exist on GitHub. They 
 different routes (repackaging the Antigravity CLI inside Termux/PRoot, reusing the
 desktop web bundle, or rewrites). Some advertise sign-in "region bypass" builds; MobiGravity
 does not follow that path. None was used as a source for this project.
+
+## Inspected: "1.0" from APKMirror (uploaded 24 Oct 2026)
+
+`com.google.android.apps.antigravity`, versionName `1.0`, versionCode 1, 2.7 MB,
+sha256 `185ccea8…6ed5bd7`. Valid v1+v2+v3 signature, signer `CN=Android, O=Google Inc.`,
+certificate sha256 `618fbe3ba053b7bc58d8b0e9899af7074af6f8a4005b4980d91d8ea842813215`.
+
+* **Not the app.** No activities, no launcher entry, no UI resources. The only component is a
+  *disabled* `com.google.android.build.data.PropertiesServiceHolder` service (build metadata).
+  The dex files hold only that, the `R` class, and r8/desugared Java library code (`j$.*`).
+* minSdk 36 (Android 16), targetSdk 37, compiled against an unreleased SDK ("DEV").
+* Its one permission request gives the **full name of the terminal permission**:
+  `com.android.virtualization.terminal.permission.MANAGE_TERMINAL`. It is namespaced to
+  Android's Terminal app, but neither it nor `TerminalStatusProvider` appears in the public
+  AOSP Terminal app manifest, so it is presumably a Googlebook OS addition.
+  [AOSP TerminalApp manifest](https://android.googlesource.com/platform/packages/modules/Virtualization/+/main/android/TerminalApp/AndroidManifest.xml)
+* The versionName/Code differ from the version reported at Play launch
+  (`2026.09.23.988012583`). It may be a pre-launch placeholder listing, or a device-specific
+  variant delivered to non-Googlebook devices; which one is unknown.
+* MobiGravity's pipeline ran on it end to end (validate → patch → re-sign → verify, also
+  confirmed by apksigtool). Diagnostics now flag APKs without activities, and
+  `supported_versions.json` marks `1.0` as *broken* (refused) so nobody mistakes it for the app.
+* The signer digest is recorded as *observed*, not pinned: it comes from one mirror copy.
 
 ## Open questions (need a real APK)
 
