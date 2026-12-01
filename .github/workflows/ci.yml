@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: pip install -e '.[test]' apksigtool
+      - name: Fetch a real aapt2-built APK for integration tests (Appium Settings, Apache-2.0)
+        run: |
+          mkdir -p /tmp/realapk && cd /tmp/realapk
+          npm pack io.appium.settings@9.2.7 --silent
+          tar xzf io.appium.settings-9.2.7.tgz
+          echo "MOBIGRAVITY_REAL_APK=/tmp/realapk/package/apks/settings_apk-debug.apk" >> "$GITHUB_ENV"
+      - name: Put Android build-tools on PATH (apksigner cross-check)
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "$BT" >> "$GITHUB_PATH"
+      - name: Test
+        run: pytest -v
+
+  branding:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generated icon sources are up to date
+        run: |
+          python3 branding/generate.py
+          git diff --exit-code -- branding/svg branding/android

@@ -1,0 +1,17 @@
+{
+  "package": "com.google.android.apps.antigravity",
+  "statuses": {
+    "supported": "Tested end to end with this MobiGravity release.",
+    "untested": "Known to exist but not yet tested with MobiGravity. Requires --allow-untested.",
+    "broken": "Known not to work with this MobiGravity release. Refused."
+  },
+  "versions": [
+    {
+      "version_name": "2026.09.23.988012583",
+      "status": "untested",
+      "notes": "Version listed on Google Play at launch (30 Sep 2026), per press coverage. Not yet run through MobiGravity."
+    }
+  ],
+  "known_signer_cert_sha256": [],
+  "known_signer_notes": "Empty on purpose: no maintainer has recorded Google's signing certificate digest from a genuine copy yet. Diagnostics print the digest of every input so it can be checked and added here."
+}

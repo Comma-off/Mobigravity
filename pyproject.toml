@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mobigravity"
+dynamic = ["version"]
+description = "Patcher that adapts Google's Antigravity APK for Googlebook OS to standard Android"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+dependencies = ["cryptography>=42"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "androguard>=4.1"]
+
+[project.scripts]
+mobigravity = "mobigravity.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "mobigravity.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+mobigravity = ["data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

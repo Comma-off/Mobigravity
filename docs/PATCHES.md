@@ -1,0 +1,58 @@
+# Patches
+
+Run `mobigravity list-patches -v` for the same list from the code. Patches run in this order.
+
+## `package-identity` (required)
+
+**What:** changes the manifest `package` from `com.google.android.apps.antigravity` to
+`com.mobi.gravity`.
+
+**Also renames**, because each must be unique on a device:
+
+* provider `android:authorities` that start with the original package;
+* permissions the app itself declares with the original prefix, and every reference to them
+  (`uses-permission`, component `android:permission`, `readPermission`, `writePermission`);
+* fully qualified `android:process` and `android:taskAffinity` values.
+
+**Expands first:** relative class names (`.MainActivity`, `MainActivity`) in application and
+component attributes are made absolute, since the platform resolves them against the
+manifest package. Java/Kotlin classes keep their original names; the code is not touched.
+
+**Warnings it produces:**
+
+* an authority that does not start with the package is left as is (it would conflict if the
+  original app is also installed);
+* an authority that also appears as a literal string in the app's dex code: code that builds
+  `content://` URIs from that literal will not reach the renamed provider. Fixing that
+  needs the planned code-level patches.
+
+## `app-label` (default)
+
+Sets the launcher name to **MobiGravity** on `<application>` and on launcher activities that
+set their own label, so the patched app is never shown as Google's original.
+
+## `unlock-orientation` (default)
+
+Removes `android:screenOrientation` only where an activity is locked to a landscape value
+(`landscape`, `sensorLandscape`, `reverseLandscape`, `userLandscape`). Portrait locks and
+unlocked activities are untouched. No-op if nothing is landscape-locked. Tablet and desktop
+behaviour is unchanged: those devices are landscape anyway.
+
+## `optional-shared-libraries` (opt-in)
+
+Sets `android:required="false"` on `<uses-library>` / `<uses-native-library>`. The package
+manager otherwise refuses installation when a required library is missing. Risk: if the
+app's code then calls into the missing library without checking, it crashes at that point.
+Use only when diagnostics show a library is the install blocker.
+
+## `mobigravity-marker` (required)
+
+Adds `com.mobi.gravity.PATCHER_VERSION`, `com.mobi.gravity.ORIGINAL_PACKAGE` and
+`com.mobi.gravity.PATCHES` meta-data to `<application>`, marking the build as modified and
+recording what was applied.
+
+## Not patches, but always done by the pipeline
+
+* Old v1 (JAR) signature files in `META-INF/` are removed (they would be invalid); other
+  `META-INF` files (service loaders, Kotlin metadata) are kept.
+* Entries are realigned and the APK is signed with the MobiGravity key.

@@ -1,0 +1,25 @@
+# Never commit Google's app or any APKs
+*.apk
+*.apks
+*.xapk
+*.apkm
+*.aab
+
+# Signing material
+*.pem
+*.pk8
+*.p12
+*.jks
+*.keystore
+signing/
+
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+build/
+dist/
+
+# Patcher output
+out/
