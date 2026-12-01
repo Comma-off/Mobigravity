@@ -52,11 +52,18 @@ def _cmd_diagnose(a) -> int:
 
 
 def _cmd_list_patches(a) -> int:
+    from . import codepatch
+    print("manifest patches (mobigravity patch):")
     for p in patches.ALL_PATCHES:
         flag = "required" if p.required else ("default" if p.default_enabled else "opt-in")
-        print(f"{p.id:28} [{flag}] {p.title}")
+        print(f"  {p.id:26} [{flag}] {p.title}")
         if a.verbose:
-            print(f"    {p.description}\n")
+            print(f"      {p.description}\n")
+    print("\ncode patches (mobigravity codepatch, EXPERIMENTAL, needs apktool + Java):")
+    for p in codepatch.CODE_PATCHES:
+        print(f"  {p.id:26} [experimental] {p.title}")
+        if a.verbose:
+            print(f"      {p.description}\n")
     return 0
 
 
@@ -96,6 +103,49 @@ def _cmd_patch(a) -> int:
     if s["blockers"]:
         print(f"Note: diagnostics found {s['blockers']} blocker(s). The output passed MobiGravity's "
               "package checks, but blockers can stop installation or features; see REPORT.md.")
+    return 0
+
+
+def _cmd_codepatch(a) -> int:
+    import io
+    import zipfile
+    from pathlib import Path
+
+    from . import codepatch, signing, zipbuild
+
+    data = Path(a.input).read_bytes()
+    patches = codepatch.CODE_PATCHES if not a.include else [
+        codepatch.code_patches_by_id()[p] for p in a.include]
+    ctx = codepatch.CodePatchContext(original_package="", new_package="")
+    opts = codepatch.DecodeOptions(allow_download=a.download_tools, resources=False)
+    print(f"applying code patches: {', '.join(p.id for p in patches)}")
+    rebuilt, log = codepatch.apply_code_patches(data, patches, ctx, opts, log=print)
+    for pid, entry in log.items():
+        for c in entry["changes"]:
+            print(f"  [{pid}] {c}")
+        for w in entry["warnings"]:
+            print(f"  [{pid}] warning: {w}")
+
+    with zipfile.ZipFile(io.BytesIO(rebuilt)) as z:
+        aligned = zipbuild.build(zipbuild.entries_from(z))
+    key_dir = Path(a.key_dir) if a.key_dir else signing.default_key_dir()
+    if a.keygen and not (key_dir / signing.KEY_FILE).exists():
+        key = signing.generate_key(key_dir)
+        print(f"created signing key in {key_dir}")
+    else:
+        key = signing.load_key(key_dir)
+    signed = (signing.sign_with_apksigner(aligned, key, a.min_sdk) if a.signer == "apksigner"
+              else signing.sign_v2(aligned, key))
+    res = signing.verify(signed)
+    if res.cert_sha256s != [key.cert_sha256]:
+        print("error: output is not signed with the MobiGravity key", file=sys.stderr)
+        return 2
+    out = Path(a.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(signed)
+    print(f"wrote {out} (signed, cert sha256 {key.cert_sha256})")
+    print("EXPERIMENTAL: install and test on a device; start the Linux VM in Google's "
+          "Terminal app first.")
     return 0
 
 
@@ -143,6 +193,19 @@ def build_parser() -> argparse.ArgumentParser:
                    help="also rename provider authorities the app's code hard-codes (allows "
                         "installing next to the original, but breaks the features using them)")
     s.set_defaults(func=_cmd_patch)
+
+    s = sub.add_parser("codepatch", help="apply EXPERIMENTAL code-level patches (needs apktool + Java)")
+    s.add_argument("input", help="an APK to patch (e.g. a MobiGravity-built APK)")
+    s.add_argument("-o", "--output", required=True, help="output .apk path")
+    s.add_argument("--include", action="append", metavar="PATCH",
+                   help="code patch id to apply (default: all). See `list-patches`.")
+    s.add_argument("--download-tools", action="store_true",
+                   help="let MobiGravity download the pinned apktool if it is not on PATH")
+    s.add_argument("--key-dir", help="signing key directory (default: user config dir)")
+    s.add_argument("--keygen", action="store_true", help="create a signing key if none exists")
+    s.add_argument("--signer", choices=["builtin", "apksigner"], default="builtin")
+    s.add_argument("--min-sdk", type=int, default=None, help="min SDK for apksigner signing")
+    s.set_defaults(func=_cmd_codepatch)
     return p
 
 

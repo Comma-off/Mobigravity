@@ -43,6 +43,86 @@ class CodePatch:
         raise NotImplementedError
 
 
+class UserInitiatedTerminalPatch(CodePatch):
+    id = "terminal-user-vm"
+    title = "User-started Terminal VM (no MANAGE_TERMINAL)"
+    description = (
+        "On a stock phone the app cannot read the Terminal VM status through "
+        "com.android.virtualization.terminal (that needs the privileged MANAGE_TERMINAL "
+        "permission), so setup stops with a permission denial. This patch stops the app "
+        "reading that guarded status: the VM-status method is rewritten to report the VM as "
+        "installed and running, and the port-forward toggle (also guarded) becomes a no-op. "
+        "The app then proceeds to its own SSH path. You must start the Linux VM yourself in "
+        "Google's Terminal app first; MobiGravity never acquires or works around the "
+        "permission. EXPERIMENTAL and untested: whether the app can then reach the VM over "
+        "SSH without the permission is exactly what a device test tells us.")
+
+    # String constants R8 keeps; each must occur in exactly one method.
+    STATUS_ANCHOR = "getVmStatus"
+    PORTFWD_ANCHOR = "setAutoPortForwardEnabled"
+
+    def apply(self, ctx: CodePatchContext, project_dir: Path) -> CodePatchResult:
+        from . import smali
+        res = CodePatchResult()
+
+        # 1. VM-status method: return a "installed + running" status object instead of calling
+        #    the guarded provider. The status class is derived from the method's own return
+        #    type, so no obfuscated name is hard-coded.
+        try:
+            path, span = smali.unique_method_for_constant(project_dir, self.STATUS_ANCHOR)
+        except ValueError as e:
+            raise PatchError(f"{self.id}: cannot locate the VM-status method ({e}). The app "
+                             "version may differ from the one this patch was written for.")
+        ret = smali.method_return_type(span.signature)
+        if not (ret.startswith("L") and ret.endswith(";")):
+            raise PatchError(f"{self.id}: VM-status method returns {ret}, not a status object; "
+                             "refusing to patch.")
+        if not smali.has_constructor(project_dir, ret, "(ZZZZ)V"):
+            raise PatchError(f"{self.id}: status class {ret} has no (ZZZZ)V constructor; the "
+                             "app's status model changed. Refusing to patch.")
+        # new Status(isInstalled=true, isRunning=true, isInstalling=false, isForeground=true)
+        body = [
+            f"new-instance v0, {ret}",
+            "const/4 v1, 0x1",
+            "const/4 v2, 0x1",
+            "const/4 v3, 0x0",
+            "const/4 v4, 0x1",
+            f"invoke-direct {{v0, v1, v2, v3, v4}}, {ret}-><init>(ZZZZ)V",
+            "return-object v0",
+        ]
+        text = path.read_text(encoding="utf-8", errors="surrogatepass")
+        path.write_text(smali.replace_method_body(text, span, 5, body),
+                        encoding="utf-8", errors="surrogatepass")
+        res.changes.append(f"{path.name}: VM-status method now reports installed+running "
+                           f"(status class {ret}), no provider call")
+
+        # 2. Port-forward toggle: make it a no-op (it also calls the guarded provider). Must be
+        #    a void method; verified from its return type.
+        try:
+            path2, span2 = smali.unique_method_for_constant(project_dir, self.PORTFWD_ANCHOR)
+        except ValueError as e:
+            res.warnings.append(f"{self.id}: could not uniquely locate the port-forward toggle "
+                                f"({e}); left it unchanged. It catches its own error, so this is "
+                                "usually harmless.")
+            return res
+        if smali.method_return_type(span2.signature) != "V":
+            res.warnings.append(f"{self.id}: port-forward toggle is not void; left unchanged.")
+            return res
+        # span2 was located after step 1 wrote e()'s file, so it reflects the current tree.
+        text2 = path2.read_text(encoding="utf-8", errors="surrogatepass")
+        path2.write_text(smali.replace_method_body(text2, span2, 0, ["return-void"]),
+                         encoding="utf-8", errors="surrogatepass")
+        res.changes.append(f"{path2.name}: port-forward toggle is now a no-op")
+        return res
+
+
+CODE_PATCHES: list[CodePatch] = [UserInitiatedTerminalPatch()]
+
+
+def code_patches_by_id() -> dict[str, CodePatch]:
+    return {p.id: p for p in CODE_PATCHES}
+
+
 @dataclass
 class DecodeOptions:
     allow_download: bool = False

@@ -82,6 +82,57 @@ def method_containing_constant(text: str, const: str) -> MethodSpan | None:
     return found[0] if found else None
 
 
+def method_return_type(signature: str) -> str:
+    """The return type descriptor from a ``.method`` signature line, e.g. 'Ldcv;' or 'V'."""
+    m = re.search(r"\)([^\s]+)\s*$", signature)
+    if not m:
+        raise ValueError(f"cannot read return type from: {signature!r}")
+    return m.group(1)
+
+
+def class_file(project_dir: Path, descriptor: str) -> Path | None:
+    """The .smali file for a class descriptor ('Lfoo/Bar;'), or None if absent."""
+    if not (descriptor.startswith("L") and descriptor.endswith(";")):
+        return None
+    rel = descriptor[1:-1] + ".smali"
+    for d in smali_dirs(project_dir):
+        p = d / rel
+        if p.is_file():
+            return p
+    return None
+
+
+def has_constructor(project_dir: Path, class_descriptor: str, ctor_descriptor: str) -> bool:
+    """Whether a class declares ``<init>`` with the given parameter descriptor, e.g. '(ZZZZ)V'."""
+    p = class_file(project_dir, class_descriptor)
+    if p is None:
+        return False
+    text = p.read_text(encoding="utf-8", errors="surrogatepass")
+    needle = f"<init>{ctor_descriptor}"
+    return any(".method" in ln and needle in ln for ln in text.splitlines())
+
+
+def replace_method_body(text: str, span: MethodSpan, locals_count: int,
+                        body_lines: list[str]) -> str:
+    """Return `text` with the body of the method at `span` replaced.
+
+    The ``.method`` signature line and ``.end method`` are kept verbatim; everything between
+    them becomes ``.locals <n>`` followed by `body_lines`. Registers/annotations in the old
+    body are discarded, so the new body must be self-contained.
+    """
+    lines = text.splitlines(keepends=True)
+    nl = "\n"
+    if lines and lines[span.start].endswith("\r\n"):
+        nl = "\r\n"
+    indent = "    "
+    new = [lines[span.start].rstrip("\r\n") + nl,
+           f"{indent}.locals {locals_count}{nl}"]
+    new += [f"{indent}{b.rstrip()}{nl}" for b in body_lines]
+    new += [lines[span.end].rstrip("\r\n") + nl]
+    out = lines[:span.start] + new + lines[span.end + 1:]
+    return "".join(out)
+
+
 def unique_method_for_constant(project_dir: Path, const: str) -> tuple[Path, MethodSpan]:
     """Find the single method across the whole tree that references `const`.
 

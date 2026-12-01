@@ -43,7 +43,8 @@ mobigravity patch antigravity.apks -o out/ --keygen --allow-untested
    `MobiGravity-<version>.apk`, `REPORT.md`, `mobigravity-report.json` and `INSTALL.md`.
 
 Other commands: `inspect [--manifest]`, `diagnose [--json]`, `list-patches -v`, `keygen`,
-`verify`.
+`verify`, and `codepatch` (experimental code-level patches; needs apktool + Java — see
+[docs/TERMUX.md](docs/TERMUX.md) to build on the phone).
 
 ## Install and run
 
@@ -77,7 +78,7 @@ Keep your signing key (printed path) backed up: updates must use the same key.
 * [Architecture](docs/ARCHITECTURE.md) · [Patches](docs/PATCHES.md)
 * [Compatibility and terminal options](docs/COMPATIBILITY.md)
 * [Supported versions](docs/SUPPORTED_VERSIONS.md) · [Plan and status](docs/IMPLEMENTATION_PLAN.md)
-* [Code-level patching & the terminal seam](docs/CODE_PATCHING.md)
+* [Code-level patching & the terminal seam](docs/CODE_PATCHING.md) · [Building on the phone (Termux)](docs/TERMUX.md)
 * [Branding](docs/BRANDING.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ## Development
