@@ -88,6 +88,7 @@ def base_manifest(split_required: bool = False, foreign_authority: bool = False)
         el("uses-permission", [s("name", "android.permission.POST_NOTIFICATIONS")]),
         el("uses-permission", [s("name", "com.example.fixture.permission.MANAGE_TERMINAL")]),
         el("uses-feature", [s("name", "android.hardware.type.pc"), b("required", True)]),
+        el("queries", [], [el("provider", [s("authorities", "com.android.virtualization.terminal.provider")])]),
         app,
     ])
     return Document([Namespace("android", ANDROID_NS)], root)

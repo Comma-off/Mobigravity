@@ -79,22 +79,40 @@ class PackageIdentityPatch(Patch):
                     el.set_string(attr_name, renamed_perms[v])
                     res.changes.append(f"{el.name}@{attr_name}: {v} -> {renamed_perms[v]}")
 
-        # 3. Provider authorities must be unique on the device.
-        for el in root.iter("provider"):
+        # 3. Provider authorities must be unique on the device. An authority that the app's
+        #    code also hard-codes cannot be renamed by a manifest patch without breaking the
+        #    code that uses it (e.g. FileProvider.getUriForFile throws for an unknown
+        #    authority). Policy "keep-hardcoded" (default) leaves those unchanged, which
+        #    keeps the feature working but means MobiGravity cannot be installed on a device
+        #    that also has the original app. "rename-all" renames them anyway.
+        policy = ctx.options.get("authority_policy", "keep-hardcoded")
+        # Only providers the app declares; <queries><provider> entries name other apps' providers.
+        app = next(root.iter("application"), None)
+        declared = [e for e in app.iter("provider")] if app is not None else []
+        for el in declared:
             v = el.get("authorities")
             if not isinstance(v, str):
                 continue
             parts, changed = [], False
             for auth in v.split(";"):
                 nn = _with_prefix(auth, old, new)
-                if nn:
+                hardcoded = auth in ctx.dex_strings or any(
+                    x.startswith(f"content://{auth}/") for x in ctx.dex_strings if x.startswith("content://"))
+                if nn and hardcoded and policy == "keep-hardcoded":
+                    parts.append(auth)
+                    res.warnings.append(
+                        f"authority '{auth}' is hard-coded in the app's code, so it was kept to "
+                        "keep that feature working. The result cannot be installed on a device "
+                        "that also has the original Antigravity (use --rename-all-authorities to "
+                        "rename it anyway and break the feature instead).")
+                elif nn:
                     parts.append(nn)
                     changed = True
-                    if auth in ctx.dex_strings:
+                    if hardcoded:
                         res.warnings.append(
                             f"authority '{auth}' is also hard-coded in the app's code; code that "
-                            "builds content:// URIs from that string will not reach the renamed "
-                            "provider. Needs a code-level patch (see docs/IMPLEMENTATION_PLAN.md).")
+                            "uses that string will not reach the renamed provider. Needs a "
+                            "code-level patch (see docs/IMPLEMENTATION_PLAN.md).")
                 else:
                     parts.append(auth)
                     if auth:

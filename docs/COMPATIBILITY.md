@@ -15,14 +15,29 @@
 |---|---|---|
 | Install next to the original | Works via `package-identity` | Done |
 | Tablet / desktop UI | Unchanged: MobiGravity does not alter layouts | Done (by not touching them) |
-| Phone UI | Original setup screens reported as tiny/unscaled | Needs code/resource patches (M3) |
-| Sign-in | Unknown; GMS/Credential-Manager sign-in is tied to package + signer | Diagnose; no workaround |
+| Phone UI | Main UI is the desktop web UI in a WebView; tiny on phones | Inject responsive CSS/viewport on compact widths (M3) |
+| Sign-in | Browser OAuth via `antigravity://oauth-success`, not package-bound | Expected to work; confirm on device |
 | Agent conversations, Agent Manager, artifacts, MCP, skills, rules, hooks | Unknown: depend on sign-in and backend | Test after sign-in is understood |
 | Code editing, file management | Probably app-internal; file access may differ | Test; SAF file-picker integration later |
 | Git, terminal, multi-agent tool use | Blocked: depend on the Googlebook Linux VM | Terminal backend (M4) |
 | Browser integration | Unknown | Investigate |
 
 "Unknown" is deliberate. These can only be established by running the real app.
+
+## Terminal: what the app actually does, and the narrowest fix
+
+Inspection of 2026.11.03 (RESEARCH.md) shows Antigravity already uses SSH into the Android
+Terminal VM; only VM *status* and the vsock hop look privileged. That makes the smallest
+legitimate fix a code-level patch at that seam, with no new terminal stack:
+
+1. Replace the `vm_status` provider query with the app's own SSH liveness check.
+2. Reach sshd over the Terminal app's user-approved TCP port forwarding
+   (`127.0.0.1:2222` on the host) instead of vsock, if vsock is refused to ordinary apps.
+3. Keep everything else (setup script, keys, SSH proxy, language server) unchanged.
+
+This needs the M2 toolchain (smali-level patching) and testing on a device that has the
+Terminal app (Android 16 Pixels). The broader alternatives below remain the fallback for
+devices without it.
 
 ## Terminal: options on standard Android
 

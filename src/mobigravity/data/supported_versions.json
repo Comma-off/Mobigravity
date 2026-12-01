@@ -12,15 +12,20 @@
       "notes": "Version listed on Google Play at launch (30 Sep 2026), per press coverage. Not yet run through MobiGravity."
     },
     {
+      "version_name": "2026.11.03.1014295909",
+      "version_code": 2370,
+      "status": "untested",
+      "notes": "Real app (Uptodown XAPK, 27 APKs incl. arm64 and mdpi splits). Inspected and patched at package level on 2 Dec 2026; not yet installed on a device."
+    },
+    {
       "version_name": "1.0",
       "version_code": 1,
       "status": "broken",
       "notes": "Placeholder package, not the app: no activities, only a disabled build-properties service and desugared Java library code (2.7 MB). Seen on APKMirror, uploaded 24 Oct 2026, sha256 185ccea808720d061b8487b01b146592808453fa4807fc04cceabc7066ed5bd7."
     }
   ],
-  "known_signer_cert_sha256": [],
-  "known_signer_notes": "Empty on purpose: no maintainer has recorded Google's signing certificate digest from a genuine copy yet. Diagnostics print the digest of every input so it can be checked and added here.",
-  "observed_signer_cert_sha256": {
-    "618fbe3ba053b7bc58d8b0e9899af7074af6f8a4005b4980d91d8ea842813215": "Valid v1/v2/v3 signature by 'CN=Android, O=Google Inc.' on the 1.0 placeholder above (one mirror copy). Not pinned until confirmed from a Play-installed copy of the real app."
-  }
+  "known_signer_cert_sha256": [
+    "618fbe3ba053b7bc58d8b0e9899af7074af6f8a4005b4980d91d8ea842813215"
+  ],
+  "known_signer_notes": "Pinned 2 Dec 2026: identical valid v2/v3 signer (CN=Android, O=Google Inc.) on two independently sourced files: the APKMirror 1.0 placeholder and the Uptodown 2026.11.03.1014295909 bundle. Re-confirm against a Play-installed copy when possible."
 }

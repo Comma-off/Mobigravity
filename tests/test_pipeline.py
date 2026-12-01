@@ -43,8 +43,11 @@ def test_single_apk_end_to_end(tmp_path):
     assert acts[f"{fixtures.PKG}.SettingsActivity"].find_attr("screenOrientation") is None
     assert acts[f"{fixtures.PKG}.PortraitOnly"].get("screenOrientation") == 1
 
-    auths = sorted(p.get("authorities") for p in root.iter("provider"))
-    assert auths == ["com.mobi.gravity.androidx-startup", "com.mobi.gravity.fileprovider"]
+    q = next(root.iter("queries"))
+    assert next(q.iter("provider")).get("authorities") == "com.android.virtualization.terminal.provider"
+    auths = sorted(p.get("authorities") for p in next(root.iter("application")).iter("provider"))
+    # fileprovider is hard-coded in the fixture's dex, so the default policy keeps it
+    assert auths == ["com.google.android.apps.antigravity.fileprovider", "com.mobi.gravity.androidx-startup"]
     perm = "com.mobi.gravity.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
     assert next(root.iter("permission")).get("name") == perm
     assert perm in [u.get("name") for u in root.iter("uses-permission")]
@@ -68,6 +71,14 @@ def test_single_apk_end_to_end(tmp_path):
     assert "adb install base.apk" in r.install_path.read_text()
     # The hard-coded authority in the fixture's dex must produce a warning, not silence.
     assert any("hard-coded" in w for w in report["patches"]["package-identity"]["warnings"])
+
+
+def test_rename_all_authorities(tmp_path):
+    src = fixtures.write_single_apk(tmp_path)
+    r = pipeline.run(src, _opts(tmp_path, authority_policy="rename-all"), log=lambda m: None)
+    app = next(_manifest(r.outputs[0].path).root.iter("application"))
+    auths = sorted(p.get("authorities") for p in app.iter("provider"))
+    assert auths == ["com.mobi.gravity.androidx-startup", "com.mobi.gravity.fileprovider"]
 
 
 def test_output_is_reproducible(tmp_path):

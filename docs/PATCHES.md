@@ -18,6 +18,13 @@ Run `mobigravity list-patches -v` for the same list from the code. Patches run i
 component attributes are made absolute, since the platform resolves them against the
 manifest package. Java/Kotlin classes keep their original names; the code is not touched.
 
+**Authority policy.** Authorities that the app's code hard-codes (in 2026.11.03:
+`…fileprovider`, used to hand the setup script to the Terminal app, and `…documents`) are
+**kept by default**, because renaming them in the manifest alone breaks the code that uses
+them. The cost: the result cannot be installed on a device that also has the original app
+(only Googlebooks, where MobiGravity is not needed). `--rename-all-authorities` renames them
+anyway. `<queries>` entries name other apps' providers and are never touched.
+
 **Warnings it produces:**
 
 * an authority that does not start with the package is left as is (it would conflict if the

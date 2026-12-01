@@ -7,9 +7,9 @@ An open-source patcher that adapts Google's **Antigravity** app for Googlebook O
 devices. It installs the result as a separate app, **`com.mobi.gravity`**, keeps as much of
 the original app as possible, and reports clearly what cannot work outside Googlebook OS.
 
-> **Status: early prototype (0.1.0.dev0).** The patch pipeline works end to end and is tested
-> on synthetic fixtures and a real AGP-built APK. It has **not yet been run on the real
-> Antigravity APK or installed on a device.** The UI features (MobiGravity Options, design
+> **Status: early prototype (0.1.0.dev0).** The patch pipeline works end to end, is tested
+> on synthetic fixtures and a real AGP-built APK, and patches Antigravity 2026.11.03 into 27
+> verified APKs. The output has **not yet been installed on a device.** The UI features (MobiGravity Options, design
 > switch, icon in the APK, phone layouts) and a terminal backend are planned, not built.
 > See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 

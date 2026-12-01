@@ -19,7 +19,9 @@ The spec's first-release list, with honest status.
 
 **M0 — this prototype.** Pipeline, diagnostics, manifest patches, signing, tests, icon art.
 
-**M1 — real-APK baseline.** A maintainer with a Googlebook (or a Play-installed copy)
+**M1 — real-APK baseline.** *Static half done (2 Dec 2026, see RESEARCH.md): architecture,
+sign-in, terminal seam and signer known; 2026.11.03 patches cleanly into 27 verified APKs.*
+Remaining: a maintainer with a Googlebook (or a Play-installed copy)
 runs `inspect`/`diagnose`, installs the M0 output on a phone and tablet, and records: does it
 start, how far does setup go, which sign-in path it uses. Pin the signer digest. Answer
 the open questions in RESEARCH.md. *Everything after this depends on the answers.*
@@ -34,11 +36,13 @@ the open questions in RESEARCH.md. *Everything after this depends on the answers
   MobiGravity's own SharedPreferences, applied without reinstalling.
 * How the Options entry and theme hook attach depends on M1 findings (Compose vs Views).
 
-**M3 — phone UI.** Window-size-class driven layout changes on compact widths only, so
-tablet/desktop keep the original layout.
+**M3 — phone UI.** The main UI is a web UI in a WebView, so: inject a viewport and
+responsive CSS on compact widths only; tablet/desktop keep the original layout. Native
+Compose screens (setup) get window-size-class changes.
 
-**M4 — terminal backend.** `TerminalBackend` interface; SSH backend first, Termux second
-(see COMPATIBILITY.md). Replace the GooglebookOS terminal seam identified in M1.
+**M4 — terminal.** Patch the identified seam: SSH liveness instead of the privileged
+`vm_status` query, TCP port forwarding instead of vsock if needed (COMPATIBILITY.md).
+Termux / other backends only as fallback.
 
 **Later (spec §9):** desktop-mode polish, keyboard shortcuts, SAF file picker, Sharesheet,
 background-task notifications, project import/export, richer diagnostics, an on-device
@@ -46,9 +50,7 @@ patcher app.
 
 ## Risks
 
-* **Sign-in may be impossible** for a re-signed app if it uses package-bound Google sign-in
-  and no browser flow. That would block most features; MobiGravity will document rather
-  than circumvent it.
+* **Sign-in** looks browser-based (low risk), but is unconfirmed until tested on a device.
 * **Server-side integrity enforcement** would have the same effect.
 * **apktool rebuild of a large, modern app** can fail on resources; fallback is to keep the
   original resources.arsc and only add an extra resource package, or a binary ARSC editor.

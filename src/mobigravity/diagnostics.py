@@ -96,6 +96,8 @@ def run(pkg: InputPackage) -> list[Finding]:
     base = pkg.base
     info = base.info
     bz = base.zip()
+    table = dex.StringTable(bz)
+    all_strings = table.all()
 
     # ---- package & SDK -----------------------------------------------------
     f.append(Finding("sdk", INFO, "platform", "SDK levels",
@@ -171,8 +173,15 @@ def run(pkg: InputPackage) -> list[Finding]:
         if name in ("android.hardware.type.pc", "android.software.virtualization_framework") \
                 or not name.startswith("android."):
             sev, status = WARNING, ST_INVESTIGATE
+        ev = [f"manifest uses-feature {name}"]
+        if name in all_strings:
+            ev.append("the feature name also appears in the app's code (it may check for it)")
+        else:
+            detail += " The name does not appear in the app's code, so it is probably only a Play filter."
+            if sev == WARNING:
+                sev, status = INFO, ST_NONE
         f.append(Finding(f"feature-{name}", sev, "features", f"Requires feature {name}", detail,
-                         status, [f"manifest uses-feature {name}"]))
+                         status, ev))
     for tag, libs in (("uses-library", info.uses_libraries),
                       ("uses-native-library", info.uses_native_libraries)):
         for name, required in libs:
@@ -228,17 +237,38 @@ def run(pkg: InputPackage) -> list[Finding]:
                          ST_NONE if arm else ST_NOT_REPRODUCIBLE))
 
     # ---- code-level markers (dex string tables) -----------------------------
-    table = dex.StringTable(bz)
+    browser_auth = []
+    for el in root.iter("intent-filter"):
+        acts = {a.get("name") for a in el.iter("action")}
+        if "android.intent.action.VIEW" not in acts:
+            continue
+        for d in el.iter("data"):
+            scheme, host = d.get("scheme"), d.get("host")
+            if scheme and scheme not in ("http", "https") and host and "auth" in str(host).lower():
+                browser_auth.append(f"{scheme}://{host}")
+    if browser_auth:
+        f.append(Finding("auth-browser", INFO, "account", "Browser-based sign-in callback present",
+                         "The app receives sign-in results through a custom-scheme link opened by "
+                         "the browser. That flow does not depend on the app's package name or "
+                         "signing key, so it should keep working after renaming (unverified).",
+                         ST_INVESTIGATE, [f"manifest intent-filter {x}" for x in browser_auth]))
+    if "Landroid/webkit/WebView;" in all_strings and any(x.startswith("https://127.0.0.1") for x in all_strings):
+        f.append(Finding("ui-webview", INFO, "phone-ui", "Main UI is a local web app in a WebView",
+                         "The app shows a web UI served from 127.0.0.1 inside a WebView. Phone "
+                         "layout work therefore means adapting that web UI (e.g. injected CSS), "
+                         "not only native layouts.", ST_PLANNED))
+
     hits = table.find_prefixes(list(_AUTH_MARKERS) + list(_INTEGRITY_MARKERS))
     for marker, label in _AUTH_MARKERS.items():
         if marker in hits:
             f.append(Finding(
-                f"auth-{marker}", WARNING, "account", f"Uses {label}",
+                f"auth-{marker}", INFO if browser_auth else WARNING, "account", f"Uses {label}",
                 "Google sign-in for Android apps is registered against the app's package name "
                 "and signing-certificate fingerprint. MobiGravity changes both, so this sign-in "
                 "path is expected to be rejected for the patched app. Browser-based sign-in, if "
-                "the app offers it, is not tied to the package. MobiGravity does not work around "
-                "authentication.", ST_INVESTIGATE, [f"dex string table: {', '.join(hits[marker])}"]))
+                "the app offers it, is not tied to the package"
+                + (" (and this app has one, see above)" if browser_auth else "")
+                + ". MobiGravity does not work around authentication.", ST_INVESTIGATE, [f"dex string table: {', '.join(hits[marker])}"]))
     for marker, label in _INTEGRITY_MARKERS.items():
         if marker in hits:
             f.append(Finding(

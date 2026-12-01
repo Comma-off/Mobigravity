@@ -1,7 +1,8 @@
 # Research notes: Antigravity on Googlebook OS
 
-Status: **mostly desk research.** One APK published under the Antigravity package name has
-been inspected (below); it turned out to be a placeholder, not the app. Everything below is from public sources (linked) or from AOSP; anything not
+Status: the real app (**2026.11.03.1014295909**) has been inspected statically with
+MobiGravity's own tools (manifest, file list, dex string tables; no decompilation). It has
+not yet been run on a device. An earlier "1.0" package turned out to be a placeholder. Everything below is from public sources (linked) or from AOSP; anything not
 confirmed is marked as such. Update this file when real-APK findings come in.
 
 ## What the app is
@@ -100,16 +101,61 @@ certificate sha256 `618fbe3ba053b7bc58d8b0e9899af7074af6f8a4005b4980d91d8ea84281
   `supported_versions.json` marks `1.0` as *broken* (refused) so nobody mistakes it for the app.
 * The signer digest is recorded as *observed*, not pinned: it comes from one mirror copy.
 
-## Open questions (need a real APK)
+## Inspected: 2026.11.03.1014295909 (Uptodown XAPK, 2 Dec 2026)
 
-1. UI toolkit (Jetpack Compose? Views?) and where theming is applied. Decides how the
-   Material 3 Expressive / Standard switch and the phone layouts can be implemented.
-2. How setup talks to the terminal: content provider, bound service, vsock, gRPC?
-   Decides whether a replacement terminal backend can plug in at one seam.
-3. Sign-in mechanism (Credential Manager / GMS vs browser OAuth).
-4. Full manifest: exact `MANAGE_TERMINAL` name, shared libraries, required features,
-   native ABIs (Googlebooks may be x86_64 or ARM; a phone needs ARM libraries).
-5. Signing certificate digest, to pin in `supported_versions.json`.
+27 APKs: base (35 MB), `config.arm64_v8a` (58 MB), `config.mdpi`, 24 language splits.
+versionCode 2370, minSdk 36 (Android 16), targetSdk 37. Same Google signing certificate as
+the 1.0 placeholder (now pinned). Base requires ABI and density splits.
+
+**How the app is built (from manifest, file list and code strings):**
+
+* **Backend runs on Android itself.** `lib/arm64-v8a/liblanguage_server.so` (173 MB, the
+  same language server as desktop Antigravity, reporting IDE version 2.29.0) is started by
+  `LanguageServerService`, a special-use foreground service. Only arm64 is shipped, which
+  suits phones.
+* **The UI is the desktop web UI in a WebView.** A Compose shell (`LanguageServerScreen`)
+  hosts a WebView loading the language server's UI from `https://127.0.0.1:<port>`, with a
+  small `window.electronNative` shim injected. So the *desktop* interface is what phones
+  get today; phone layout work is mostly CSS/viewport work on that web UI.
+* **Sign-in is browser OAuth.** `OAuthActivity` plus an `antigravity://oauth-success` /
+  `auth-success` deep link and a Custom Tabs query. That flow is not tied to the package
+  name or signing key. Play-services sign-in classes are present (library code), but the
+  primary flow looks browser-based. **This removes the biggest risk** (to be confirmed on a
+  device).
+* **Terminal = SSH into the Android Terminal VM.** The app does not own a VM. It:
+  1. starts the Terminal app (`com.android.virtualization.terminal`) by intent;
+  2. hands it a setup script via its FileProvider (installs `openssh-server`, adds an
+     app-generated key to `/home/droid/.ssh/authorized_keys`, runs sshd on port 2222);
+  3. starts a small Python vsock→TCP forwarder in the VM, connects to the VM over **vsock**
+     using a guest CID, and exposes that to the language server as an SSH proxy on the
+     abstract socket `zerog_vm_ssh_proxy`;
+  4. reads VM state from `content://com.android.virtualization.terminal.provider/vm_status`
+     and toggles the Terminal app's auto port forwarding (`setAutoPortForwardEnabled`);
+  5. shares folders with `com.android.virtualization.terminal.action.SHARE_DIRECTORY`.
+  `libantigravity_ssh.so` is the SSH client; `assets/aarch64/bin/language_server_shim`
+  (104 MB) is deployed into the VM.
+* **Privileged pieces on a stock phone:** step 4 (the provider is guarded by
+  `MANAGE_TERMINAL`, which is not in public AOSP) and probably the direct vsock connection
+  from an ordinary app (SELinux; unverified). Everything else (starting the Terminal app,
+  the setup script, SSH itself) uses ordinary mechanisms.
+* `uses-feature com.google.desktop.gms` (required) does not appear in the code: likely
+  only a Play Store filter, irrelevant for sideloading.
+* Provider authorities `…fileprovider` and `…documents` are hard-coded in the code, so the
+  identity patch keeps them by default (see PATCHES.md).
+* Bundled agent skills (`assets/skills/…`) and an `AGENTS.md` describe the Android-host /
+  Linux-VM split for the agent.
+
+## Open questions (need a device)
+
+1. ~~UI toolkit~~ — Compose shell + WebView web UI (answered statically).
+2. ~~Terminal seam~~ — SSH over vsock to the Terminal VM; privileged parts identified.
+3. ~~Sign-in~~ — browser OAuth, statically; confirm it completes on a phone.
+4. ~~Manifest, ABIs~~ — answered; arm64 only.
+5. ~~Signer digest~~ — pinned.
+6. **New:** on a Pixel with Android 16 and the Terminal app, how far does the patched app
+   get? Does the language server start and the web UI load? Does sign-in finish?
+7. **New:** can an ordinary app open a vsock connection to the Terminal VM on stock
+   Android, or must the SSH hop go over the Terminal app's TCP port forwarding instead?
 
 Run `mobigravity inspect --manifest` and `mobigravity diagnose --json` on your own copy and
 attach the output (never the APK) to an issue.

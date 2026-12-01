@@ -41,6 +41,7 @@ class Options:
     expected_package: str = ANTIGRAVITY_PACKAGE
     new_package: str = MOBIGRAVITY_PACKAGE
     app_label: str = APP_LABEL
+    authority_policy: str = "keep-hardcoded"   # or "rename-all"
     versions: dict | None = None            # override for tests
 
 
@@ -142,10 +143,12 @@ def verify_output(apks: dict[str, bytes], key_sha256: str, opts: Options) -> Non
         root = doc.root
         if root.get("package", ns=None) != opts.new_package:
             raise PatchError(f"{name}: output package is not {opts.new_package}")
-        for p in root.iter("provider"):
-            for auth in str(p.get("authorities") or "").split(";"):
-                if auth.startswith(opts.expected_package + "."):
-                    raise PatchError(f"{name}: provider authority {auth} was not renamed")
+        if opts.authority_policy == "rename-all":
+            app = next(root.iter("application"), None)
+            for p in (app.iter("provider") if app is not None else []):
+                for auth in str(p.get("authorities") or "").split(";"):
+                    if auth.startswith(opts.expected_package + "."):
+                        raise PatchError(f"{name}: provider authority {auth} was not renamed")
         codes.add(root.get("versionCode"))
     if len(codes) != 1:
         raise PatchError("output APKs have different versionCodes")
@@ -210,7 +213,8 @@ def run(input_path: str | Path, opts: Options, log: Log = print) -> Result:
     ctx = PatchContext(original_package=opts.expected_package, new_package=opts.new_package,
                        app_label=opts.app_label, patcher_version=__version__,
                        dex_strings=dex.StringTable(pkg.base.zip()).all(),
-                       options={"applied_patch_ids": [p.id for p in chosen]})
+                       options={"applied_patch_ids": [p.id for p in chosen],
+                                "authority_policy": opts.authority_policy})
     patch_log: dict[str, dict[str, list[str]]] = {}
     for p in chosen:
         entry = patch_log.setdefault(p.id, {"changes": [], "warnings": []})
