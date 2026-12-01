@@ -36,6 +36,16 @@ MANAGER = textwrap.dedent("""\
         const/4 v1, 0x0
         return-object v1
     .end method
+
+    .method public final d(Ldig;)Ljava/lang/AutoCloseable;
+        .locals 4
+        sget-object v2, Ldcq;->a:Landroid/net/Uri;
+        const/4 v3, 0x0
+        invoke-virtual {v0, v2, v3, v1}, Landroid/content/ContentResolver;->registerContentObserver(Landroid/net/Uri;ZLandroid/database/ContentObserver;)V
+        invoke-virtual {p0}, Ldcu;->e()Ldcv;
+        move-result-object v0
+        return-object v5
+    .end method
     """)
 
 STATUS = textwrap.dedent("""\
@@ -64,8 +74,11 @@ def test_patch_rewrites_both_methods(tmp_path):
     proj = _tree(tmp_path)
     res = UserInitiatedTerminalPatch().apply(
         CodePatchContext("a", "b"), proj)
-    assert len(res.changes) == 2 and not res.warnings
+    assert len(res.changes) == 3 and not res.warnings
     text = (proj / "smali" / "dcu.smali").read_text()
+    # the observer registration is gone, but the method and its e() push remain
+    assert "registerContentObserver" not in text
+    assert "Ldcu;->e()Ldcv;" in text
 
     # e() now constructs and returns a Ldcv; and no longer calls the provider
     e = smali.method_containing_constant  # noqa
@@ -79,7 +92,7 @@ def test_patch_rewrites_both_methods(tmp_path):
     assert any("return-void" in ln for ln in cbody)
     assert all("ContentResolver" not in ln for ln in cbody)
     # still assembles structurally: balanced method/end-method
-    assert text.count(".method") == text.count(".end method") == 2
+    assert text.count(".method") == text.count(".end method") == 3
 
 
 def test_missing_status_constructor_refuses(tmp_path):

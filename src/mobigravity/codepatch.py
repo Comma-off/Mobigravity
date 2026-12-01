@@ -113,6 +113,34 @@ class UserInitiatedTerminalPatch(CodePatch):
         path2.write_text(smali.replace_method_body(text2, span2, 0, ["return-void"]),
                          encoding="utf-8", errors="surrogatepass")
         res.changes.append(f"{path2.name}: port-forward toggle is now a no-op")
+
+        # 3. The VM-status ContentObserver registration also opens the guarded provider. It
+        #    lives in the same manager class (where getVmStatus is). Drop just that one
+        #    instruction: the method still pushes the initial (now faked-running) status to
+        #    its callback and returns its closer; the unused observer is harmless, and the
+        #    returned closer's unregister on a never-registered observer is a no-op.
+        OBSERVER_CALL = "registerContentObserver(Landroid/net/Uri;ZLandroid/database/ContentObserver;)V"
+        mtext = path.read_text(encoding="utf-8", errors="surrogatepass")
+        try:
+            ospan = smali.method_with_substring(mtext, "registerContentObserver")
+        except ValueError as e:
+            res.warnings.append(f"{self.id}: multiple registerContentObserver calls in the "
+                                f"manager class ({e}); left them unchanged. Setup may still hit "
+                                "the permission screen.")
+            return res
+        if ospan is None:
+            res.warnings.append(f"{self.id}: no VM-status observer registration found in the "
+                                "manager class; if setup still shows the permission screen, the "
+                                "app changed how it watches status.")
+            return res
+        new_mtext, removed = smali.remove_lines_in_method(mtext, ospan, "registerContentObserver")
+        if removed:
+            path.write_text(new_mtext, encoding="utf-8", errors="surrogatepass")
+            res.changes.append(f"{path.name}: removed VM-status ContentObserver registration "
+                               f"({removed} instruction)")
+        else:
+            res.warnings.append(f"{self.id}: found the observer method but no removable "
+                                "registerContentObserver instruction line.")
         return res
 
 

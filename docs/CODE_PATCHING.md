@@ -43,8 +43,11 @@ Static analysis of 2026.11.03 with androguard (no decompilation of logic require
 * SSH is the app's own: `SshBridgeImpl` (kept, it binds `libantigravity_ssh.so`) and a
   vsock→TCP proxy script. Reachability is checked by the app itself (`SSH liveness check`).
 
-So the **only** privileged step is reading VM status through the guarded provider. Starting
-the VM, sharing a folder and connecting over SSH do not need `MANAGE_TERMINAL`.
+There are **three** guarded-provider touches in that manager class, all needing
+`MANAGE_TERMINAL`: `getVmStatus` (status read), `setAutoPortForwardEnabled` (port-forward
+toggle), and a `registerContentObserver` on the `vm_status` URI (watching for status
+changes). The patch neutralises all three. Starting the VM, sharing a folder and connecting
+over SSH do not need the permission.
 
 ## Design: user-initiated terminal (no permission worked around)
 
@@ -52,9 +55,10 @@ MobiGravity will **not** try to hold, spoof or call around `MANAGE_TERMINAL`. In
 
 1. The user opens Google's **Terminal** app themselves and starts the Linux VM (the app that
    legitimately holds the permission does the privileged part).
-2. MobiGravity's patch replaces the app's privileged *status read* with its **own SSH
-   reachability check** — code the app already contains — so it learns the VM is ready
-   without querying the guarded provider.
+2. MobiGravity's patch stops all three guarded-provider accesses: the status read returns
+   a faked installed+running status, the port-forward toggle becomes a no-op, and the
+   status ContentObserver registration is dropped (the method still pushes that initial
+   status to its callback). The app proceeds on its own SSH path without the provider.
 3. Everything else (folder share, SSH proxy, language server) stays Google's original code.
 
 This is adaptation to the permissions an ordinary app actually has, by relying on user action

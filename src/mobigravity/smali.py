@@ -82,6 +82,37 @@ def method_containing_constant(text: str, const: str) -> MethodSpan | None:
     return found[0] if found else None
 
 
+def method_with_substring(text: str, substring: str) -> MethodSpan | None:
+    """The single method whose body contains `substring` (anywhere, not just const-string).
+
+    Raises if more than one method matches, so a surgical edit never hits the wrong method.
+    """
+    lines = text.splitlines()
+    found: list[MethodSpan] = []
+    for span in iter_methods(text):
+        if any(substring in ln for ln in lines[span.start:span.end + 1]):
+            found.append(span)
+    if len(found) > 1:
+        raise ValueError(f"{substring!r} occurs in {len(found)} methods; anchor is ambiguous")
+    return found[0] if found else None
+
+
+def remove_lines_in_method(text: str, span: MethodSpan, substring: str) -> tuple[str, int]:
+    """Delete every line within `span` that contains `substring`. Returns (new_text, removed).
+
+    Only safe for standalone instructions (no move-result/branch target on the removed line).
+    """
+    lines = text.splitlines(keepends=True)
+    removed = 0
+    out = []
+    for i, ln in enumerate(lines):
+        if span.start <= i <= span.end and substring in ln and not ln.lstrip().startswith("."):
+            removed += 1
+            continue
+        out.append(ln)
+    return "".join(out), removed
+
+
 def method_return_type(signature: str) -> str:
     """The return type descriptor from a ``.method`` signature line, e.g. 'Ldcv;' or 'V'."""
     m = re.search(r"\)([^\s]+)\s*$", signature)
