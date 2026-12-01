@@ -14,7 +14,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Callable
 
-from . import __version__, apk as apkmod, axml, diagnostics, dex, signing, zipbuild
+from . import __version__, apk as apkmod, axml, diagnostics, dex, signing, splitmerge, zipbuild
 from .errors import (InputError, PatchError, SigningError, UnsupportedVersionError,
                      ValidationError)
 from .patches import PatchContext, WorkingApk, select
@@ -42,6 +42,7 @@ class Options:
     new_package: str = MOBIGRAVITY_PACKAGE
     app_label: str = APP_LABEL
     authority_policy: str = "keep-hardcoded"   # or "rename-all"
+    merge_splits: bool = True                  # one universal APK instead of a split set
     versions: dict | None = None            # override for tests
 
 
@@ -233,13 +234,25 @@ def run(input_path: str | Path, opts: Options, log: Log = print) -> Result:
             log(f"      warning [{p.id}] {wmsg}")
 
     # 6. Rebuild
+    # (name, working apk, split name) for every APK to write
+    targets = [(_out_name(a), w, a.info.split) for w, a in zip(work, pkg.apks)]
+    if opts.merge_splits and pkg.splits:
+        log("      merging splits into one universal APK")
+        bw = next(w for w in work if w.is_base)
+        merged, mlog = splitmerge.merge(bw, [w for w in work if not w.is_base])
+        patch_log["merge-splits"] = {"changes": mlog, "warnings": []}
+        for m in mlog:
+            log(f"      {m}")
+        vn = re.sub(r"[^A-Za-z0-9._-]", "_", pkg.base.info.version_name or "unknown")
+        targets = [(f"MobiGravity-{vn}.apk", merged, None)]
+
     log("[6/9] rebuilding APKs")
     unsigned: dict[str, bytes] = {}
-    for w, a in zip(work, pkg.apks):
+    for name, w, _split in targets:
         for e in w.entries:
             if e.name == "AndroidManifest.xml":
                 e.data = axml.serialize(w.manifest)
-        unsigned[_out_name(a)] = zipbuild.build(w.entries)
+        unsigned[name] = zipbuild.build(w.entries)
 
     # 7. Sign
     key_dir = opts.key_dir or signing.default_key_dir()
@@ -264,11 +277,10 @@ def run(input_path: str | Path, opts: Options, log: Log = print) -> Result:
     log(f"[9/9] writing to {out_dir}")
     out_dir.mkdir(parents=True, exist_ok=True)
     outputs = []
-    for a in pkg.apks:
-        name = _out_name(a)
+    for name, _w, split in targets:
         path = out_dir / name
         path.write_bytes(signed[name])
-        outputs.append(OutputApk(name, path, hashlib.sha256(signed[name]).hexdigest(), a.info.split))
+        outputs.append(OutputApk(name, path, hashlib.sha256(signed[name]).hexdigest(), split))
 
     result = Result(pkg, findings, patch_log, outputs, key.cert_sha256,
                     out_dir / "mobigravity-report.json", out_dir / "INSTALL.md")

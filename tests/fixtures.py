@@ -139,6 +139,53 @@ DEX_STRINGS = [
 ]
 
 
+def make_arsc(configs: dict[bytes, dict[int, str]], keys: list[str], styled: dict[int, list] | None = None) -> bytes:
+    """A real (small) resources.arsc: package 0x7f, one type 'string' (id 1).
+    `configs` maps a 4-byte locale (language+country, b'\0\0\0\0' = default) to
+    {entry index: value}. `keys` names the entries."""
+    from mobigravity import arsc
+    values = sorted({v for c in configs.values() for v in c.values()})
+    styled = styled or {}
+    order = [v for v in values if v in styled] + [v for v in values if v not in styled]
+    gpool = arsc.StringPool(order, [styled[v] for v in order if v in styled], True)
+    idx = {v: i for i, v in enumerate(order)}
+    n = len(keys)
+    spec = struct.pack("<HHIBBHI", 0x202, 16, 16 + 4 * n, 1, 0, 0, n) + struct.pack(f"<{n}I", *([0x4] * n))
+    chunks = bytearray(spec)
+    for loc, vals in configs.items():
+        cfg = bytearray(64)
+        struct.pack_into("<I", cfg, 0, 64)
+        cfg[8:12] = loc
+        hsize = 20 + 64
+        offs, ent = [], bytearray()
+        for i in range(n):
+            if i in vals:
+                offs.append(len(ent))
+                ent += struct.pack("<HHI", 8, 0, i) + struct.pack("<HBBI", 8, 0, 3, idx[vals[i]])
+            else:
+                offs.append(0xFFFFFFFF)
+        start = hsize + 4 * n
+        body = struct.pack("<BBHII", 1, 0, 0, n, start) + bytes(cfg)
+        c = struct.pack("<HHI", 0x201, hsize, start + len(ent)) + body + struct.pack(f"<{n}I", *offs) + ent
+        chunks += c
+    hdr = bytearray(288)
+    struct.pack_into("<HHII", hdr, 0, 0x200, 288, 0, 0x7F)
+    nm = "com.google.android.apps.antigravity".encode("utf-16-le")
+    hdr[12:12 + len(nm)] = nm
+    pkg = arsc.Package(bytes(hdr), 0x7F, "", arsc.StringPool(["string"], [], False),
+                       arsc.StringPool(list(keys), [], True), [chunks])
+    # serialize() expects chunks as separate items; split the concatenation back
+    parts, p = [], 0
+    while p < len(chunks):
+        sz = struct.unpack_from("<I", chunks, p + 4)[0]
+        parts.append(bytearray(chunks[p:p + sz])); p += sz
+    pkg.chunks = parts
+    return arsc.serialize(arsc.Table(gpool, [pkg]))
+
+
+ARSC_KEYS = ["app_name", "hello", "only_in_split"]
+
+
 def build_apk(manifest: Document, extra: dict[str, tuple[bytes, int]] | None = None) -> bytes:
     entries = [zipbuild.Entry("AndroidManifest.xml", axml.serialize(manifest), zipfile.ZIP_DEFLATED)]
     for name, (data, ct) in (extra or {}).items():
@@ -173,12 +220,15 @@ def write_bundle(tmp: Path) -> Path:
     key = upstream_key(tmp)
     base = build_apk(base_manifest(split_required=True), {
         "classes.dex": (make_dex(DEX_STRINGS), zipfile.ZIP_DEFLATED),
-        "resources.arsc": (b"\x02\x00\x0c\x00" + b"\x00" * 60, zipfile.ZIP_STORED),
+        "resources.arsc": (make_arsc({b"\0\0\0\0": {0: "Antigravity", 1: "Hello"}}, ARSC_KEYS),
+                           zipfile.ZIP_STORED),
     })
     abi = build_apk(split_manifest("config.arm64_v8a"), {
         "lib/arm64-v8a/libagent.so": (b"\x7fELF" + b"\x00" * 5000, zipfile.ZIP_STORED)})
     dpi = build_apk(split_manifest("config.xxhdpi"), {
-        "resources.arsc": (b"\x02\x00\x0c\x00" + b"\x00" * 20, zipfile.ZIP_STORED)})
+        "resources.arsc": (make_arsc({b"et\0\0": {1: "Tere", 2: "Ainult jaotuses"}}, ARSC_KEYS,
+                                     styled={"Tere": [(0, 0, 3)]}), zipfile.ZIP_STORED),
+        "res/xx.png": (b"\x89PNG", zipfile.ZIP_STORED)})
     p = tmp / "antigravity.apks"
     with zipfile.ZipFile(p, "w") as z:
         z.writestr("toc.pb", b"\x00")

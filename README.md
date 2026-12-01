@@ -37,9 +37,10 @@ mobigravity patch antigravity.apks -o out/ --keygen --allow-untested
    sign-in and integrity libraries, terminal/AVF references).
 4. Applies patches: [separate app ID, MobiGravity label, landscape unlock, build marker,
    optional library relaxing](docs/PATCHES.md).
-5. Rebuilds with zipalign-compatible alignment, signs with **your local MobiGravity key**
-   (APK Signature Scheme v2), verifies the result, and writes `base.apk` + splits,
-   `REPORT.md`, `mobigravity-report.json` and `INSTALL.md`.
+5. Merges split sets into **one universal APK** (resources tables merged and re-checked),
+   rebuilds with zipalign-compatible alignment, signs with **your local MobiGravity key**
+   (APK Signature Scheme v2), verifies the result, and writes
+   `MobiGravity-<version>.apk`, `REPORT.md`, `mobigravity-report.json` and `INSTALL.md`.
 
 Other commands: `inspect [--manifest]`, `diagnose [--json]`, `list-patches -v`, `keygen`,
 `verify`.
@@ -65,9 +66,8 @@ listed: Play installs split APKs). Do not share the APK in issues.
 
 ### Installing the output
 
-```bash
-adb install-multiple out/base.apk out/split_*.apk   # or: adb install out/base.apk
-```
+Open `MobiGravity-<version>.apk` on the device, or `adb install out/MobiGravity-*.apk`.
+With `--keep-splits` you get the split set instead: `adb install-multiple out/*.apk`.
 
 Keep your signing key (printed path) backed up: updates must use the same key.
 

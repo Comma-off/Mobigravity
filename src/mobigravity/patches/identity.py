@@ -139,7 +139,18 @@ class PackageIdentityPatch(Patch):
             if el.get("targetPackage") == old:
                 el.set_string("targetPackage", new)
 
-        # 6. Finally the package itself.
+        # 6. Play source-stamp meta-data describes Google's signed distribution build; the
+        #    stamp itself is dropped with the old signature, so drop the claim too.
+        app = next(root.iter("application"), None)
+        if app is not None:
+            kept = [c for c in app.children if not (
+                isinstance(c, Element) and c.name == "meta-data"
+                and str(c.get("name", default="")).startswith("com.android.stamp."))]
+            if len(kept) != len(app.children):
+                app.children = kept
+                res.changes.append("removed Play source-stamp meta-data")
+
+        # 7. Finally the package itself.
         root.set_string("package", new, ns=None)
         res.changes.append(f"manifest package: {old} -> {new}")
 

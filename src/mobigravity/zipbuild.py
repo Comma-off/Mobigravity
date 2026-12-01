@@ -5,7 +5,8 @@
 * Uncompressed native libraries start on a 16 KiB boundary (``zipalign -P 16``), which is
   required to load them directly from the APK on 16 KiB-page devices and works on 4 KiB ones.
 * The alignment padding goes in an extra field with id 0xD935, the same id zipalign uses.
-* Old JAR (v1) signature files are dropped: they would no longer match.
+* Old JAR (v1) signature files and the Play source-stamp file are dropped: they would no
+  longer match.
 * Timestamps are fixed so the same input and patches give the same bytes.
 """
 
@@ -21,6 +22,8 @@ FIXED_DATE = (1981, 1, 1, 1, 1, 2)
 
 
 def is_v1_signature_file(name: str) -> bool:
+    if name == "stamp-cert-sha256":
+        return True  # Play source stamp; only valid with the original signing block
     if not name.startswith("META-INF/") or name.count("/") != 1:
         return False
     upper = name.upper()

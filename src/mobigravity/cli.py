@@ -85,7 +85,8 @@ def _cmd_patch(a) -> int:
         output_dir=Path(a.output), include=a.include or [], exclude=a.exclude or [],
         allow_untested=a.allow_untested, key_dir=Path(a.key_dir) if a.key_dir else None,
         keygen=a.keygen, signer=a.signer, force=a.force,
-        authority_policy="rename-all" if a.rename_all_authorities else "keep-hardcoded")
+        authority_policy="rename-all" if a.rename_all_authorities else "keep-hardcoded",
+        merge_splits=not a.keep_splits)
     r = pipeline.run(a.input, opts, log=print)
     s = diagnostics.summarize(r.findings)
     print()
@@ -135,6 +136,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--keygen", action="store_true", help="create a signing key if none exists")
     s.add_argument("--signer", choices=["builtin", "apksigner"], default="builtin")
     s.add_argument("--force", action="store_true", help="overwrite a non-empty output directory")
+    s.add_argument("--keep-splits", action="store_true",
+                   help="write the split APK set instead of merging it into one universal APK")
     s.add_argument("--rename-all-authorities", action="store_true",
                    help="also rename provider authorities the app's code hard-codes (allows "
                         "installing next to the original, but breaks the features using them)")

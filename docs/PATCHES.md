@@ -60,6 +60,14 @@ recording what was applied.
 
 ## Not patches, but always done by the pipeline
 
-* Old v1 (JAR) signature files in `META-INF/` are removed (they would be invalid); other
-  `META-INF` files (service loaders, Kotlin metadata) are kept.
+* Old v1 (JAR) signature files in `META-INF/` and the Play source-stamp file
+  (`stamp-cert-sha256`) are removed (they would be invalid); `package-identity` also drops
+  the `com.android.stamp.*` meta-data. Other `META-INF` files (service loaders, Kotlin
+  metadata) are kept.
+* Split sets are merged into **one universal APK** by default (`--keep-splits` to opt out):
+  files from the ABI/density/language splits are added to the base, their
+  `resources.arsc` tables are merged into the base table (key and string indices remapped;
+  every original entry is re-checked in the result), and the `requiredSplitTypes` /
+  `splitTypes` attributes and Play split meta-data are removed. Feature splits or splits
+  containing code are refused.
 * Entries are realigned and the APK is signed with the MobiGravity key.

@@ -89,9 +89,22 @@ def test_output_is_reproducible(tmp_path):
     assert r1.outputs[0].sha256 == r2.outputs[0].sha256
 
 
-def test_bundle_end_to_end(tmp_path):
+def test_bundle_merged_into_one_apk(tmp_path):
     src = fixtures.write_bundle(tmp_path)
     r = pipeline.run(src, _opts(tmp_path), log=lambda m: None)
+    [out] = r.outputs
+    assert out.name == f"MobiGravity-{fixtures.VERSION}.apk"
+    z = zipfile.ZipFile(out.path)
+    assert "lib/arm64-v8a/libagent.so" in z.namelist()
+    root = _manifest(out.path).root
+    meta = {m.get("name") for m in root.iter("meta-data")}
+    assert "com.android.vending.splits.required" not in meta
+    assert "adb install MobiGravity-" in r.install_path.read_text()
+
+
+def test_bundle_end_to_end(tmp_path):
+    src = fixtures.write_bundle(tmp_path)
+    r = pipeline.run(src, _opts(tmp_path, merge_splits=False), log=lambda m: None)
     names = sorted(o.name for o in r.outputs)
     assert names == ["base.apk", "split_config.arm64_v8a.apk", "split_config.xxhdpi.apk"]
     certs = {tuple(signing.verify(o.path.read_bytes()).cert_sha256s) for o in r.outputs}
@@ -269,3 +282,28 @@ def test_placeholder_1_0_is_refused_by_default_policy(tmp_path):
     versions = pipeline.supported_versions()
     entry = next(v for v in versions["versions"] if v["version_name"] == "1.0")
     assert entry["status"] == "broken"
+
+
+def test_arsc_merge_keeps_every_entry():
+    from mobigravity import arsc
+    base = fixtures.make_arsc({b"\0\0\0\0": {0: "Antigravity", 1: "Hello"}}, fixtures.ARSC_KEYS)
+    split = fixtures.make_arsc({b"et\0\0": {1: "Tere", 2: "Ainult"}}, fixtures.ARSC_KEYS,
+                               styled={"Tere": [(0, 0, 3)]})
+    assert arsc.serialize(arsc.parse(base)) == base
+    merged = arsc.merge(base, [split])
+    assert arsc.verify_merge(base, [split], merged) == 4
+    t = arsc.parse(merged)
+    assert t.strings.strings[0] == "Tere" and len(t.strings.styles) == 1  # styled first
+
+
+def test_arsc_merge_with_androguard():
+    pytest.importorskip("androguard")
+    from loguru import logger
+    logger.remove()
+    from androguard.core.axml import ARSCParser
+    from mobigravity import arsc
+    base = fixtures.make_arsc({b"\0\0\0\0": {0: "Antigravity", 1: "Hello"}}, fixtures.ARSC_KEYS)
+    split = fixtures.make_arsc({b"et\0\0": {1: "Tere", 2: "Ainult"}}, fixtures.ARSC_KEYS)
+    p = ARSCParser(arsc.merge(base, [split]))
+    vals = {(c.get_language(), v) for c, v in p.get_resolved_res_configs(0x7F010001)}
+    assert ("et", "Tere") in vals and ("\x00\x00", "Hello") in vals
