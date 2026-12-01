@@ -157,8 +157,10 @@ Start Antigravity Service) at desktop scale. "Setup Android Terminal" fails with
 
 So this phone's Terminal app *does* ship `TerminalStatusProvider` (newer than public AOSP
 `main`), guarding it with MANAGE_TERMINAL for both read and write. The failure is exactly
-step 4 of the terminal flow above (the `vm_status` query), as predicted. Its protection level
-on the device is still unknown.
+step 4 of the terminal flow above (the `vm_status` query), as predicted. A Shizuku/ADB `pm grant` of the permission to the
+renamed app was refused on the device (2 Dec 2026), consistent with **signature-level**
+protection (no `development` flag): shell cannot grant it, so no sideloaded or re-signed app
+can hold it. The user-initiated code patch is therefore the only legitimate route.
 
 ## Open questions (need a device)
 
