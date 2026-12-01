@@ -145,6 +145,28 @@ the 1.0 placeholder (now pinned). Base requires ABI and density splits.
 * Bundled agent skills (`assets/skills/…`) and an `AGENTS.md` describe the Android-host /
   Linux-VM split for the agent.
 
+## Second device test (2 Dec 2026): status checks cleared, VM-management wall
+
+With the `terminal-user-vm` code patch (all three guarded-provider reads neutralised:
+getVmStatus, setAutoPortForwardEnabled, and the vm_status ContentObserver), setup moved
+**past** the status screen to the next step and failed differently:
+
+> Permission Denial: starting Intent { act=…VIEW dat=android-terminal://start/… 
+> pkg=com.android.virtualization.terminal cmp=…/.new2.ui.TerminalIntentActivity … }
+> from … com.mobi.gravity … requires …permission.MANAGE_TERMINAL
+
+So reading status and *managing* the VM are both gated, at different points. The app boots
+and provisions the VM by firing `android-terminal://start?cmd=<setup script>` at the Terminal
+app's `TerminalIntentActivity`, which itself requires MANAGE_TERMINAL. That is the genuine
+privileged operation (start the VM, install sshd, authorise the app's key).
+
+**Boundary reached.** Our design has the *user* do the privileged VM management. The next
+step (not yet built) is to patch the app to stop auto-starting/provisioning the VM and
+instead surface its SSH public key + the setup commands, so the user runs them once in a VM
+they started themselves; the app is then only an SSH client. Open question after that: whether
+an ordinary (non-MANAGE_TERMINAL) app can reach the VM's sshd over vsock at all. This is where
+testing paused.
+
 ## First device test (2 Dec 2026, user's phone)
 
 The universal MobiGravity APK built from 2026.11.03 **installed and launched**, showing
