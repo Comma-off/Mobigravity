@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Rebuilding an APK's ZIP container with Android's alignment rules.
 
 * Uncompressed entries start on a 4-byte boundary (what ``zipalign 4`` does), so the

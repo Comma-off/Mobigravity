@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Merging the resource tables (resources.arsc) of configuration splits into the base APK.
 
 Play delivers density and language resources in separate split APKs. Each split carries a

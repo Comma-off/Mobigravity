@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Turn a base APK plus its configuration splits into one universal APK.
 
 Only configuration splits (ABI, density, language) are supported: they add files and

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Patch interface.
 
 A patch receives a :class:`WorkingApk` (a mutable copy of one APK) and changes it. Patches

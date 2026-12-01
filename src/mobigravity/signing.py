@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """APK Signature Scheme v2 signing and v2/v3 verification.
 
 Implements the format documented at

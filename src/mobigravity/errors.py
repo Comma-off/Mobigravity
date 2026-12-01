@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Exception types. Every error carries a message meant to be shown to the user as is."""
 
 

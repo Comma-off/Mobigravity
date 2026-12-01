@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Compatibility diagnostics: what in this APK is likely to work, or not, on standard Android.
 
 Every finding states where it comes from (the manifest, the code's string table, or the

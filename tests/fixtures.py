@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Synthetic stand-ins for the Antigravity APK.
 
 The real APK is proprietary and is never committed. These fixtures reproduce the

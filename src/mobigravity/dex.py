@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Minimal DEX reader: just enough to list the string table.
 
 Diagnostics use the string table to find hard-coded references (for example a provider

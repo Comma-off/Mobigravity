@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Small manifest-level patches."""
 
 from __future__ import annotations

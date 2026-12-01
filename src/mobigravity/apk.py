@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Loading the user's input: a single APK, or a bundle of split APKs (.apks/.xapk/.apkm/.zip).
 
 Nothing here writes to the input. Each APK is read fully into memory and handled as bytes

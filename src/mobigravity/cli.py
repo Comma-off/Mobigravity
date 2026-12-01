@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Command-line interface: `mobigravity <command>`."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """The patching pipeline: acquire → validate → inspect → patch → rebuild → sign → verify → output."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Reader and writer for Android binary XML (AXML), as used by AndroidManifest.xml.
 
 The format is the ResXMLTree layout from AOSP's ResourceTypes.h. A document is parsed

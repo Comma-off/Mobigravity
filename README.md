@@ -48,7 +48,7 @@ Other commands: `inspect [--manifest]`, `diagnose [--json]`, `list-patches -v`, 
 ## Install and run
 
 ```bash
-git clone <this repo> && cd mobigravity
+git clone https://github.com/Comma-off/Mobigravity && cd Mobigravity
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e .
 mobigravity --help
@@ -91,7 +91,9 @@ MOBIGRAVITY_REAL_APK=package/apks/settings_apk-debug.apk pytest
 
 ## Legal
 
-MobiGravity is licensed under Apache-2.0 and contains only original code and artwork.
+MobiGravity is free software under the **GNU Lesser General Public License v3.0 or later**
+([COPYING.LESSER](COPYING.LESSER), which builds on the GPL v3 in [COPYING](COPYING)). It
+contains only original code and artwork.
 "Google", "Antigravity" and "Googlebook" are trademarks of Google LLC, used here only to
 describe compatibility. Google's terms of service for Antigravity may restrict modifying
 the app; read them before use. Nothing here is legal advice.

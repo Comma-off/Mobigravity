@@ -31,3 +31,9 @@ worked. This is how versions move from *untested* to *supported*.
 
 Code style: standard library first, type hints, small modules, error messages that tell the
 user what to do next.
+
+## License
+
+By contributing you agree that your contribution is licensed under the GNU LGPL v3.0 or
+later, the project's license. New source files start with
+`# SPDX-License-Identifier: LGPL-3.0-or-later`.

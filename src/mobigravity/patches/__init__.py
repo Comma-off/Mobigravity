@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Patch registry. Order matters: patches run in the order listed here."""
 
 from __future__ import annotations

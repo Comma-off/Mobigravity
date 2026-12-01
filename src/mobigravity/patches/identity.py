@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
 """Give the patched app its own identity (com.mobi.gravity) so it installs next to the original."""
 
 from __future__ import annotations
