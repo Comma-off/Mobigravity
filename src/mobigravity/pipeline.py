@@ -129,7 +129,8 @@ def validate(pkg: apkmod.InputPackage, opts: Options, log: Log = lambda m: None)
 # Output verification
 # ---------------------------------------------------------------------------
 
-def verify_output(apks: dict[str, bytes], key_sha256: str, opts: Options) -> None:
+def verify_output(apks: dict[str, bytes], key_sha256: str, opts: Options,
+                  min_sdk: int | None = None) -> None:
     codes = set()
     for name, data in apks.items():
         res = signing.verify(data)
@@ -161,7 +162,12 @@ def verify_output(apks: dict[str, bytes], key_sha256: str, opts: Options) -> Non
             for name, data in apks.items():
                 p = Path(td) / "check.apk"
                 p.write_bytes(data)
-                r = subprocess.run([tool, "verify", str(p)], capture_output=True, text=True)
+                # Config splits usually omit <uses-sdk>; apksigner would then assume API 1 and
+                # demand a v1 signature. The base APK's minSdk applies to the whole set.
+                cmd = [tool, "verify"]
+                if min_sdk:
+                    cmd += ["--min-sdk-version", str(min_sdk)]
+                r = subprocess.run(cmd + [str(p)], capture_output=True, text=True)
                 if r.returncode != 0:
                     raise SigningError(f"{name}: apksigner verify failed: {r.stderr.strip()}")
 
@@ -272,7 +278,7 @@ def run(input_path: str | Path, opts: Options, log: Log = print) -> Result:
 
     # 8. Verify
     log("[8/9] verifying output")
-    verify_output(signed, key.cert_sha256, opts)
+    verify_output(signed, key.cert_sha256, opts, pkg.base.info.min_sdk)
 
     # 9. Write
     log(f"[9/9] writing to {out_dir}")
