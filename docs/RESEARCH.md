@@ -135,7 +135,7 @@ the 1.0 placeholder (now pinned). Base requires ABI and density splits.
   `libantigravity_ssh.so` is the SSH client; `assets/aarch64/bin/language_server_shim`
   (104 MB) is deployed into the VM.
 * **Privileged pieces on a stock phone:** step 4 (the provider is guarded by
-  `MANAGE_TERMINAL`, which is not in public AOSP) and probably the direct vsock connection
+  `MANAGE_TERMINAL`; confirmed on a device, see below) and probably the direct vsock connection
   from an ordinary app (SELinux; unverified). Everything else (starting the Terminal app,
   the setup script, SSH itself) uses ordinary mechanisms.
 * `uses-feature com.google.desktop.gms` (required) does not appear in the code: likely
@@ -144,6 +144,21 @@ the 1.0 placeholder (now pinned). Base requires ABI and density splits.
   identity patch keeps them by default (see PATCHES.md).
 * Bundled agent skills (`assets/skills/…`) and an `AGENTS.md` describe the Android-host /
   Linux-VM split for the agent.
+
+## First device test (2 Dec 2026, user's phone)
+
+The universal MobiGravity APK built from 2026.11.03 **installed and launched**, showing
+Google's onboarding (Notifications / Setup Android Terminal / Create an app directory /
+Start Antigravity Service) at desktop scale. "Setup Android Terminal" fails with:
+
+> Permission Denial: opening provider com.android.virtualization.terminal.TerminalStatusProvider
+> from ProcessRecord{… com.mobi.gravity …} requires
+> com.android.virtualization.terminal.permission.MANAGE_TERMINAL or …MANAGE_TERMINAL
+
+So this phone's Terminal app *does* ship `TerminalStatusProvider` (newer than public AOSP
+`main`), guarding it with MANAGE_TERMINAL for both read and write. The failure is exactly
+step 4 of the terminal flow above (the `vm_status` query), as predicted. Its protection level
+on the device is still unknown.
 
 ## Open questions (need a device)
 
